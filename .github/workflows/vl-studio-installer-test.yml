@@ -1,0 +1,42 @@
+name: VL Studio installer test
+on:
+  push:
+    branches: [vl-studio-app-dist]
+    paths: ['.github/workflows/vl-studio-installer-test.yml', 'public/**']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar, abrir y desinstalar
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item public/VL-Studio-Setup.exe s.exe
+          Write-Host "::notice::sha256 $((Get-FileHash s.exe).Hash)"
+          $p = Start-Process .\s.exe '/S' -Wait -PassThru
+          $d = "$env:LOCALAPPDATA\Programs\VL Studio"
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$d\VL Studio.exe")) { throw "instalación falló: $($p.ExitCode)" }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\VL Studio.lnk")) { throw 'sin acceso directo' }
+          Write-Host "::notice::empresa $((Get-Item "$d\VL Studio.exe").VersionInfo.CompanyName)"
+          $a = Start-Process "$d\VL Studio.exe" -PassThru
+          Start-Sleep 45
+          $a.Refresh()
+          if ($a.HasExited) { throw "la app se cerró: $($a.ExitCode)" }
+          Write-Host "::notice::ventana '$($a.MainWindowTitle)' memoria $([int]($a.WorkingSet64/1MB)) MB"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object Drawing.Bitmap $r.Width, $r.Height
+          [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$PWD\captura.png")
+          if (-not $a.MainWindowTitle) { throw 'sin ventana' }
+          Stop-Process $a -Force; Start-Sleep 3
+          Start-Process "$d\Desinstalar.exe" '/S' -Wait; Start-Sleep 8
+          if (Test-Path "$d\VL Studio.exe") { throw 'no se desinstaló' }
+          Write-Host '::notice::desinstalado'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captura, path: captura.png }
