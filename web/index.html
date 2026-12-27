@@ -12,9 +12,9 @@
 </head>
 <body>
 <script>
-// editor.html es la página original del editor, sin cambios. Aquí solo se le añade cloud.js (cuentas y nube).
+// editor.html es la página original del editor, sin cambios. Aquí solo se añaden cloud.js (cuentas y nube) y app.js (descarga).
 fetch('editor.html').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (h) {
-  document.open(); document.write(h.replace('<head>', '<head><script src="cloud.js"><\/script>')); document.close();
+  document.open(); document.write(h.replace('<head>', '<head><script src="cloud.js"><\/script><script src="app.js"><\/script>')); document.close();
 }).catch(function () { document.body.textContent = 'No se pudo cargar VL Studios. Recarga la página.'; });
 </script>
 </body>
